@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>alpha-hover · star comparison</title>
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --panel: #fffdf7;
+    --ink: #17161a;
+    --muted: #8a857a;
+    --line: #d9d4c7;
+    --accent-standard: #d94a4a;
+    --accent-alpha: #2e7d5b;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  header {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 56px 32px 24px;
+  }
+  header .kicker {
+    font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  header h1 {
+    margin: 6px 0 8px;
+    font-size: 40px;
+    letter-spacing: -0.02em;
+    font-weight: 700;
+  }
+  header p {
+    margin: 0;
+    max-width: 640px;
+    font-size: 15px;
+    line-height: 1.55;
+    color: #3a3832;
+  }
+  header code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 13px;
+    background: #ece7dd;
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+
+  .grid {
+    max-width: 1180px;
+    margin: 32px auto 80px;
+    padding: 0 32px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 780px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .panel-head .tag {
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 2px;
+    color: #fff;
+  }
+  .panel.standard .tag { background: var(--accent-standard); }
+  .panel.alpha    .tag { background: var(--accent-alpha); }
+  .panel-head h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .panel-head .sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .stage {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    background:
+      linear-gradient(45deg, #f7f4ed 25%, transparent 25%) 0 0 / 20px 20px,
+      linear-gradient(-45deg, #f7f4ed 25%, transparent 25%) 0 10px / 20px 20px,
+      #fffdf7;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .target {
+    position: relative;
+    width: 70%;
+    height: 70%;
+    display: block;
+  }
+  .target img.base {
+    width: 100%; height: 100%;
+    object-fit: contain;
+    display: block;
+    user-select: none;
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+  .target .bbox {
+    position: absolute; inset: 0;
+    background: rgba(217, 74, 74, 0);
+    border: 1px dashed rgba(217, 74, 74, 0);
+    transition: background 140ms ease, border-color 140ms ease;
+    pointer-events: none;
+  }
+  /* Standard bbox hover — the "naive" way: fill the whole rectangular
+     hover region with colour. The transparent pixels between the star's
+     points get tinted too, which is exactly the problem alpha-aware
+     hover solves. */
+  .panel.standard .target:hover .bbox {
+    background: rgba(217, 74, 74, 0.32);
+    border-color: rgba(217, 74, 74, 0.75);
+  }
+
+  /* Alpha-aware hover — tint overlay toggled by JS on pixel hit only. */
+  .panel.alpha .target img.tint {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 180ms ease;
+    pointer-events: none;
+  }
+
+  .readout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 22px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    min-height: 44px;
+  }
+  .readout .state {
+    display: inline-flex; align-items: center; gap: 8px;
+    color: var(--ink);
+  }
+  .readout .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #cfc9ba;
+    transition: background 160ms ease;
+  }
+  .readout.hit .dot { background: var(--accent-alpha); }
+  .panel.standard .readout.hit .dot { background: var(--accent-standard); }
+
+  .callout {
+    max-width: 1180px;
+    margin: 0 auto 80px;
+    padding: 0 32px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #3a3832;
+  }
+  @media (max-width: 780px) {
+    .callout { grid-template-columns: 1fr; }
+  }
+  .callout .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 18px 22px;
+  }
+  .callout .card b { font-weight: 600; }
+  .callout .card .label {
+    display: block;
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  footer {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 32px 64px;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">alpha-hover · demo</div>
+  <h1>Hover only where the pixels live.</h1>
+  <p>
+    Hover the left panel — the naive approach uses CSS <code>:hover</code> on
+    the bounding box and paints a flat colour rectangle over it. The tint
+    bleeds into every transparent gap between the star's points. The right
+    panel uses alpha-aware hover (pixel-level alpha sampling) combined with
+    alpha-aware colouring (only non-transparent pixels are recoloured via
+    canvas pixel manipulation) — so the tint follows the silhouette exactly.
+  </p>
+</header>
+
+<section class="grid">
+  <div class="panel standard">
+    <div class="panel-head">
+      <div>
+        <h2>Naive hover + naive colouring</h2>
+        <div class="sub">CSS :hover on bbox · flat rectangle overlay.</div>
+      </div>
+      <span class="tag">bbox</span>
+    </div>
+    <div class="stage">
+      <div class="target" id="target-std">
+        <img class="base" src="star.png" alt="star">
+        <div class="bbox"></div>
+      </div>
+    </div>
+    <div class="readout" id="readout-std">
+      <span class="state"><span class="dot"></span><span id="state-std">idle</span></span>
+      <span id="coord-std">—</span>
+    </div>
+  </div>
+
+  <div class="panel alpha">
+    <div class="panel-head">
+      <div>
+        <h2>Alpha-aware hover + alpha-aware colouring</h2>
+        <div class="sub">Pixel alpha sampling · per-pixel canvas recolour.</div>
+      </div>
+      <span class="tag">pixel</span>
+    </div>
+    <div class="stage">
+      <div class="target" id="target-alpha">
+        <img class="base" src="star.png" alt="star" crossorigin="anonymous">
+        <img class="tint" alt="">
+      </div>
+    </div>
+    <div class="readout" id="readout-alpha">
+      <span class="state"><span class="dot"></span><span id="state-alpha">idle</span></span>
+      <span id="coord-alpha">—</span>
+    </div>
+  </div>
+</section>
+
+<section class="callout">
+  <div class="card">
+    <span class="label">Naive approach</span>
+    <b>Hover = bounding box. Colouring = flat rectangle.</b> CSS
+    <code>:hover</code> fires anywhere inside the image's rectangular
+    bounds, and the overlay is a solid <code>div</code> painted on top.
+    Transparent gaps get tinted. Works for rectangular elements, breaks for
+    cut-out artwork like PNG silhouettes.
+  </div>
+  <div class="card">
+    <span class="label">Alpha-aware approach</span>
+    <b>Hover = pixel alpha test. Colouring = per-pixel canvas recolour.</b>
+    A cached <code>Uint8Array</code> alpha mask makes each
+    <code>mousemove</code> a single array lookup. Only non-transparent
+    pixels are recoloured via canvas pixel manipulation, so the tint
+    follows the silhouette exactly.
+  </div>
+</section>
+
+<footer>
+  <code>alpha-hover</code> · MIT · see README.md
+</footer>
+
+<script>
+/* ---------- Alpha-aware hover (tiny, self-contained) ---------- */
+
+const ACCENT = [46, 125, 91]; // green
+const targetAlpha = document.getElementById('target-alpha');
+const baseImg  = targetAlpha.querySelector('img.base');
+const tintImg  = targetAlpha.querySelector('img.tint');
+const stateA   = document.getElementById('state-alpha');
+const coordA   = document.getElementById('coord-alpha');
+const readoutA = document.getElementById('readout-alpha');
+
+let mask = null, mw = 0, mh = 0, rect = null;
+
+function prepare() {
+  const W = baseImg.naturalWidth, H = baseImg.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(baseImg, 0, 0);
+  const data = ctx.getImageData(0, 0, W, H).data;
+
+  mask = new Uint8Array(W * H);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) mask[p] = data[i + 3];
+  mw = W; mh = H;
+
+  // Pre-rendered tint overlay
+  const td = new Uint8ClampedArray(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    if (a > 0) {
+      td[i]     = ACCENT[0];
+      td[i + 1] = ACCENT[1];
+      td[i + 2] = ACCENT[2];
+      td[i + 3] = Math.min(255, a);
+    }
+  }
+  const tintCanvas = document.createElement('canvas');
+  tintCanvas.width = W; tintCanvas.height = H;
+  tintCanvas.getContext('2d').putImageData(new ImageData(td, W, H), 0, 0);
+  tintImg.src = tintCanvas.toDataURL();
+}
+
+function refreshRect() { rect = targetAlpha.getBoundingClientRect(); }
+
+if (baseImg.complete && baseImg.naturalWidth) { prepare(); refreshRect(); }
+else baseImg.addEventListener('load', () => { prepare(); refreshRect(); });
+window.addEventListener('resize', refreshRect);
+window.addEventListener('scroll', refreshRect, { passive: true });
+
+// The image uses object-fit: contain inside a square box — the visible image
+// may be smaller than the rect if aspect ratios differ. For a square PNG in a
+// square stage this is a no-op, but handle it properly anyway.
+function hitTest(clientX, clientY) {
+  if (!mask || !rect) return false;
+  if (clientX < rect.left || clientX >= rect.right ||
+      clientY < rect.top  || clientY >= rect.bottom) return false;
+
+  // object-fit: contain math
+  const boxW = rect.width, boxH = rect.height;
+  const scale = Math.min(boxW / mw, boxH / mh);
+  const drawW = mw * scale, drawH = mh * scale;
+  const offX = rect.left + (boxW - drawW) / 2;
+  const offY = rect.top  + (boxH - drawH) / 2;
+
+  const lx = clientX - offX, ly = clientY - offY;
+  if (lx < 0 || ly < 0 || lx >= drawW || ly >= drawH) return false;
+  const px = Math.floor(lx / scale), py = Math.floor(ly / scale);
+  return mask[py * mw + px] > 0;
+}
+
+let pX = 0, pY = 0, pending = false, rafId = 0;
+function frame() {
+  rafId = 0; if (!pending) return; pending = false;
+  const hit = hitTest(pX, pY);
+  tintImg.style.opacity = hit ? '1' : '0';
+  readoutA.classList.toggle('hit', hit);
+  stateA.textContent = hit ? 'hit' : 'miss';
+  coordA.textContent = `x:${Math.round(pX - rect.left)} y:${Math.round(pY - rect.top)}`;
+}
+targetAlpha.addEventListener('mousemove', (e) => {
+  pX = e.clientX; pY = e.clientY; pending = true;
+  if (!rafId) rafId = requestAnimationFrame(frame);
+});
+targetAlpha.addEventListener('mouseleave', () => {
+  pending = false;
+  tintImg.style.opacity = '0';
+  readoutA.classList.remove('hit');
+  stateA.textContent = 'idle';
+  coordA.textContent = '—';
+});
+
+/* ---------- Standard bbox readout (just for the comparison UI) ---------- */
+const targetStd = document.getElementById('target-std');
+const stateS    = document.getElementById('state-std');
+const coordS    = document.getElementById('coord-std');
+const readoutS  = document.getElementById('readout-std');
+
+targetStd.addEventListener('mousemove', (e) => {
+  const r = targetStd.getBoundingClientRect();
+  readoutS.classList.add('hit');
+  stateS.textContent = 'hit (bbox)';
+  coordS.textContent = `x:${Math.round(e.clientX - r.left)} y:${Math.round(e.clientY - r.top)}`;
+});
+targetStd.addEventListener('mouseleave', () => {
+  readoutS.classList.remove('hit');
+  stateS.textContent = 'idle';
+  coordS.textContent = '—';
+});
+</script>
+</body>
+</html>
